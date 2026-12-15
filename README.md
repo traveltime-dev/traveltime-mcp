@@ -1,4 +1,4 @@
-# TravelTime Location Intelligence
+# TravelTime MCP
 
 An [MCP](https://modelcontextprotocol.io) server that turns Claude Code into a
 location-intelligence analyst on top of the [TravelTime](https://traveltime.com)
