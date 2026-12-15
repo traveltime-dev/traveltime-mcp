@@ -14,59 +14,98 @@ It runs on your machine, against your own TravelTime keys.
 - "Which of these three offices gives our staff the shortest commutes?"
 - "Does our GP network meet a 20-minute access standard across the county?"
 
-## Install
+## Requirements
 
-Claude Code is the recommended client: it's what the server is built and tested
-for. You need a TravelTime Application ID and API key from
-[account.traveltime.com](https://account.traveltime.com), and for Claude Code,
-[uv](https://docs.astral.sh/uv/getting-started/installation/). Basic is free;
-commercial use needs a Production plan ([pricing](https://traveltime.com/pricing)).
+- **[Claude Code](https://claude.com/claude-code)**, or the
+  **[Claude desktop app](https://claude.com/download)**, which includes it in its
+  Code tab. It's what the server is built and tested for.
+- **[uv](https://docs.astral.sh/uv/getting-started/installation/)**, which runs
+  the server.
+- **An Apple Silicon Mac, x64 Windows or Linux.** Intel Macs aren't supported.
+- **A TravelTime Application ID and API key** from
+  [account.traveltime.com](https://account.traveltime.com). Basic is free;
+  commercial use needs a Production plan ([pricing](https://traveltime.com/pricing)).
 
-Apple Silicon Macs, x64 Windows and Linux are supported; Intel Macs aren't. The
-official MCP Python SDK needs `cryptography`, which stopped publishing Intel Mac
-builds in 49.0.0: the last release with one (48.0.1) has open security
-advisories, and a newer one would have to be compiled from source on an Intel Mac.
+## Install the plugin
 
-Add the plugin; it brings the server and its `location-intelligence` skill, and
-asks for your keys (kept in the OS keychain):
+The plugin brings the server and its `location-intelligence` skill, which tells
+Claude which tool answers which question.
+
+**In the Claude desktop app**, go to **Settings → Plugins → Add → Marketplace**,
+enter `traveltime-dev/traveltime-mcp`, then choose **Add to this computer**.
+
+**In a terminal or IDE**, start Claude Code by running `claude`, then type these
+into Claude Code, one at a time:
 
 ```
 /plugin marketplace add traveltime-dev/traveltime-mcp
 /plugin install traveltime@traveltime-mcp
 ```
 
-Its first start downloads the server's dependencies, and Python 3.13 if it's
-missing, which can take a minute; if `/mcp` then shows the server failed,
-reconnect it there.
+You'll see warnings such as "only add marketplaces you trust" and "Unknown
+developer". They're normal for any plugin that runs on your computer.
 
-Or add the server alone, keys in its entry in Claude Code's configuration:
+The install asks for your keys and keeps them in the OS keychain. The first start
+downloads what the server needs, which can take a minute; if typing `/mcp` into
+Claude Code then shows it failed, reconnect it there.
+
+## Check it works
+
+Start a new conversation in Claude Code and type:
+
+```
+Use the traveltime-mcp about tool and tell me what it says.
+```
+
+It reports whether your keys are set and the TravelTime API and Data API are
+reachable. Then try a real question:
+
+```
+How many 16 to 34 year olds live within a 30-minute drive of Manchester Piccadilly? Put it on a map.
+```
+
+In the desktop app's Code tab the map is drawn under the tool call; if it starts
+collapsed, click the eye on the widget's header, *Show widgets from this
+connector*. In a terminal or IDE it's saved as an HTML file to open in your browser.
+
+## Upgrading
+
+The plugin doesn't update by itself. To update it:
+
+- **In the Claude desktop app**, open **Settings → Plugins**, select **TravelTime
+  Location Intelligence** and click **Update**.
+- **In a terminal or IDE**, type `/plugin` into Claude Code, open the
+  **Installed** tab, select `traveltime` and choose **Update now**.
+
+To have it update itself, type `/plugin` into Claude Code in a terminal, open the
+**Marketplaces** tab, select `traveltime-mcp` and choose **Enable auto-update**.
+
+## Other ways to install
+
+### Without Claude Code: the Chat tab
+
+The server also works in the Chat tab of the Claude desktop app, on an Apple
+Silicon Mac or x64 Windows. Plugins don't work there, so it comes as a separate
+bundle, with no skill and no need for uv. Download the `.mcpb` for your computer
+from the newest [release](https://github.com/traveltime-dev/traveltime-mcp/releases)
+and open it. To upgrade, do the same with the newer one.
+
+Files you attach to the chat don't reach the server, so give your own points as a
+path on your computer instead. Maps and exports are saved to your workspace folder.
+
+claude.ai on the web and mobile aren't supported: the server runs on your computer.
+
+### The server without the plugin
+
+To add only the server to Claude Code, without the skill, run this in your
+terminal:
 
 ```
 claude mcp add traveltime-mcp -e TRAVELTIME_APP_ID=your-app-id -e TRAVELTIME_API_KEY=your-api-key -- uvx traveltime-mcp
 ```
 
-uv keeps the release it downloads first; to move to the newest, run
-`uvx traveltime-mcp@latest` once in a terminal and stop it with Ctrl+C.
-
-The Claude desktop app's Chat tab also works: on an Apple Silicon Mac or x64
-Windows, install the `.mcpb` bundle for your OS from the newest
-[release](https://github.com/traveltime-dev/traveltime-mcp/releases).
-Files you attach to the chat don't reach the server, so give your own points as
-a path on your computer instead. Maps and exports are saved to your workspace
-folder for you to open. claude.ai on the web and mobile aren't supported: the
-server runs on your computer.
-
-Started without keys in a client that can open links, the server opens a page
-on your computer to enter them. They are saved as plain JSON to
-`~/.config/traveltime-mcp/credentials.json`, readable by your account alone on
-macOS and Linux; delete it and restart Claude to be asked again.
-
-To check, ask: *"Use the traveltime-mcp `about` tool and tell me what it says."*
-It reports whether your keys are set and the Data API is reachable.
-
-In the Claude desktop app's Code tab, `make_map` also draws its map under the
-tool call. If it starts collapsed, click the eye on the widget's header, *Show
-widgets from this connector*, to show this connector's widgets.
+Your keys are kept in Claude Code's configuration. To upgrade, run
+`uvx traveltime-mcp@latest` once in your terminal and stop it with Ctrl+C.
 
 ## Configuration
 
@@ -76,6 +115,11 @@ widgets from this connector*, to show this connector's widgets.
 | `TRAVELTIME_HPM` | Your key's hits per minute, which paces searches (default 120, the Basic plan's limit; on Production, your Order's figure) |
 | `TRAVELTIME_DATA_API_HPM` | Your key's Data API requests per minute (default 120); lower it when several servers share a key |
 | `TRAVELTIME_MCP_WORKSPACE` | Where results, maps and exports go (default `~/traveltime-mcp-workspace`) |
+
+Started without keys in a client that can open links, the server opens a page
+on your computer to enter them. They are saved as plain JSON to
+`~/.config/traveltime-mcp/credentials.json`, readable by your account alone on
+macOS and Linux; delete it and restart Claude to be asked again.
 
 A hit is one isochrone, route or H3 search, or one point on the side of a matrix
 that is searched: the shorter list without a clock time, or the end the clock
