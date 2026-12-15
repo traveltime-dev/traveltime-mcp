@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>__TITLE__</title>
+<style>
+__MAPLIBRE_CSS__
+</style>
+<script>
+__MAPLIBRE_JS__
+</script>
+<script>
+__H3_JS__
+</script>
+<style>
+  /* TravelTime look: one ink, one accent, soft panels. */
+  @font-face {
+    font-family: "Space Grotesk"; font-weight: 300 700; font-display: swap;
+    src: url(data:font/woff2;base64,__FONT__) format("woff2");
+  }
+  :root {
+    --tt-ink: #000; --tt-accent: #8131ff;
+    --panel: rgba(255,255,255,0.94); --panel-solid: #fff; --text: #111; --muted: #5d6878;
+    --line: rgba(0,0,0,0.10); --hover: rgba(129,49,255,0.08); --ring: #fff;
+    --shadow: 0 1px 2px rgba(0,0,0,0.08), 0 8px 24px rgba(0,0,0,0.12);
+    --radius: 12px;
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  html, body { margin: 0; height: 100%; color: var(--text); }
+  #map { position: absolute; inset: 0; }
+  button { font: inherit; color: inherit; }
+
+  /* The panel: title card on top, legend under it. */
+  #panel {
+    position: absolute; top: 12px; left: 12px; z-index: 2;
+    width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+    display: flex; flex-direction: column; box-sizing: border-box;
+    background: var(--panel); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-radius: var(--radius); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4;
+  }
+  #card { padding: 14px 16px 12px; border-bottom: 1px solid var(--line); }
+  #card .brand {
+    display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase; color: var(--tt-accent); margin-bottom: 6px;
+  }
+  #card .brand span { margin-left: auto; font-weight: 500; letter-spacing: 0.02em; text-transform: none; color: var(--muted); }
+  #card .brand i { width: 8px; height: 8px; border-radius: 50%; background: #74f171; }
+  #card h1 { margin: 0; font-size: 19px; line-height: 1.3; font-weight: 700; color: var(--tt-ink); overflow-wrap: anywhere; }
+  #card p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+  #legend-head {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px 16px;
+  }
+  #legend-head .t { font-weight: 600; font-size: 12px; color: var(--muted); flex: 1; }
+  .chip {
+    border: 1px solid var(--line); background: transparent; border-radius: 999px;
+    padding: 2px 10px; font-size: 12px; cursor: pointer; color: var(--tt-accent);
+  }
+  .chip:hover { background: var(--hover); }
+  #collapse { display: none; }
+  #legend { overflow-y: auto; padding: 0 8px 10px; min-height: 0; }
+  #legend h5 {
+    margin: 8px 8px 2px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .row { display: flex; align-items: flex-start; border-radius: 8px; }
+  .row:hover { background: var(--hover); }
+  .row.focus { background: var(--hover); box-shadow: inset 3px 0 0 var(--tt-accent); }
+  .row .eye {
+    flex: 0 0 auto; width: 28px; height: 28px; border: 0; background: none; cursor: pointer;
+    color: var(--muted); display: grid; place-items: center; border-radius: 6px;
+  }
+  .row .eye:hover { color: var(--text); }
+  .row .eye svg { width: 16px; height: 16px; }
+  .row .eye .shut { display: none; }
+  .row.off .eye .open { display: none; }
+  .row.off .eye .shut { display: block; }
+  .row .name {
+    flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; text-align: left;
+    border: 0; background: none; cursor: pointer; padding: 5px 8px 5px 2px; border-radius: 6px;
+  }
+  .row.off .name { opacity: 0.45; }
+  .row.off .lb { text-decoration: line-through; }
+  /* A label with no space in it wraps rather than scrolling sideways. */
+  .lb { min-width: 0; overflow-wrap: anywhere; flex: 1; font-weight: 600; }
+  .ct { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .ramp { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 3px; }
+  .ramp .bar { flex: 1; height: 6px; border-radius: 3px; }
+  .ramp .sw.nv { width: 10px; height: 10px; margin: 0 0 0 4px; }
+  .sw {
+    width: 16px; height: 16px; border-radius: 4px; display: inline-block; flex: 0 0 auto;
+    margin-top: 1px; box-sizing: border-box; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12);
+  }
+  /* An overlapping area's swatch shows its see-through fill inside its edge. */
+  .sw.edge { border: 2px solid; position: relative; background-clip: padding-box !important; }
+  .sw.edge::before { content: ''; position: absolute; inset: 0; background: var(--panel-solid); opacity: 0.6; }
+  .sw.dashed { border-style: dashed; }
+  .sw.dotted { border-style: dotted; }
+  .sw.line { height: 4px; margin-top: 7px; border-radius: 2px; box-shadow: none; }
+  .fig, .total { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .fig { display: block; margin-top: 2px; font-weight: 400; }
+  .fig b, .total b { color: var(--text); }
+  .total { margin: 4px 8px 0 38px; }
+  .hint { margin: 8px 8px 0; font-size: 11px; color: var(--muted); }
+  .sub { margin: 6px 8px 2px; font-size: 12px; font-weight: 600; }
+  .row.in { margin-left: 14px; }
+
+  /* Pins: a round badge in the thing's colour with its role's glyph. */
+  .pin {
+    width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    border: 2px solid var(--ring); cursor: pointer;
+    /* A hairline outside the ring, so a pin still reads on its own area's colour. */
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.55), 0 2px 6px rgba(0,0,0,0.35);
+    box-sizing: border-box; transition: opacity 0.15s;
+  }
+  .pin svg { width: 15px; height: 15px; }
+  /* POIs come in hundreds: a plain dot each, their legend row names them. */
+  .pin.small { width: 13px; height: 13px; border-width: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.3); }
+  .pin.small svg { display: none; }
+  .legend-pin.small { width: 13px; height: 13px; margin: 2px 2px 0; }
+  .pin.proposed { border-style: dashed; }
+  .pin.num { color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* MapLibre sets a marker's opacity inline (for pins behind terrain). */
+  .pin.dim { opacity: 0.3 !important; }
+  /* A few key pins name themselves on the map, in ink on a white halo. */
+  .pin .pl {
+    position: absolute; left: calc(100% + 5px); top: 50%; transform: translateY(-50%);
+    white-space: nowrap; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 650; color: var(--tt-ink); pointer-events: none;
+    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+  }
+  .legend-pin { width: 18px; height: 18px; border-width: 1.5px; box-shadow: none; flex: 0 0 auto; cursor: inherit; }
+  .legend-pin svg { width: 11px; height: 11px; }
+
+  /* The hover card, and the same card pinned by a click. */
+  #tip {
+    position: absolute; z-index: 3; display: none; pointer-events: none;
+    max-width: 280px; min-width: 160px; box-sizing: border-box; padding: 8px 10px;
+    background: var(--panel-solid); border-radius: 10px; box-shadow: var(--shadow);
+    font-size: 12.5px; line-height: 1.45;
+  }
+  #tip.pinned { pointer-events: auto; user-select: text; padding-top: 10px; }
+  #tip .tr { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; }
+  #tip .dot { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; align-self: center; }
+  #tip .tl { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #tip .tv { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #tip .note, #tip .pop { color: var(--muted); padding-left: 15px; }
+  #tip .foot { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; display: none; }
+  #tip.pinned .foot { display: block; }
+  #tip .fb { display: none; border: 0; background: none; color: var(--tt-accent); cursor: pointer; padding: 0 0 0 4px; font-size: 11.5px; }
+  #tip.pinned .fb { display: inline; }
+  #tip .x { display: none; position: absolute; top: 2px; right: 4px; border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 16px; line-height: 1; }
+  #tip.pinned .x { display: block; }
+  #tip.pinned .tr:first-child { padding-right: 16px; }
+
+  /* MapLibre's own controls, popups and credit line in the panel style. */
+  .maplibregl-ctrl-group { border-radius: 10px !important; box-shadow: var(--shadow) !important; overflow: hidden; }
+  .maplibregl-popup-content { border-radius: 10px; box-shadow: var(--shadow); padding: 7px 10px; font: 12.5px/1.4 inherit; }
+  .maplibregl-popup-content b { display: block; font-weight: 650; }
+  .maplibregl-popup-content span { color: var(--muted); }
+  .maplibregl-ctrl-scale { border-radius: 0 0 4px 4px; font-size: 11px; }
+  .ctrl-reset svg { width: 18px; height: 18px; margin: auto; display: block; color: #333; }
+
+  /* A narrow window: the panel spans the top and its legend folds away. */
+  @media (max-width: 640px) {
+    #panel { top: 8px; left: 8px; width: calc(100vw - 16px); max-height: 60vh; }
+    #card { padding: 10px 12px 8px; }
+    #card h1 { font-size: 16px; }
+    #card .brand { display: none; }
+    #collapse { display: inline-block; }
+    #panel.folded #legend, #panel.folded .hint { display: none; }
+    /* The panel spans the top, so the zoom and reset buttons move to the
+       bottom corner, clear of the credit line. */
+    .maplibregl-ctrl-top-right { top: auto !important; bottom: 44px; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <header id="card">
+    <div class="brand"><i></i>TravelTime<span id="made"></span></div>
+    <h1 id="title"></h1>
+    <p id="desc"></p>
+  </header>
+  <div id="legend-head">
+    <span class="t">Legend</span>
+    <button class="chip" id="showall" hidden>Show all</button>
+    <button class="chip" id="collapse" aria-expanded="false">Show</button>
+  </div>
+  <div id="legend"></div>
+</div>
+<div id="tip" role="status"></div>
+<!-- MAP SET-UP: everything from here down is the editable part of this file
+     (map data, basemap style, tile key, layers, legend). MapLibre and h3-js
+     are inlined in the <head> on a few very long lines; leave them alone. -->
+<script>
+  const DATA = __DATA__;
+function draw(DATA) {
+  // Cells come as [h3, layer, value, pop?, note?] rows; h3-js rebuilds each
+  // hexagon. A cell in two layers keeps one id, so hover treats it as one place.
+  // A hand-edited map may give `areas` as GeoJSON features instead.
+  if (DATA.cells) {
+    const cellIds = new Map();
+    DATA.areas = { type: 'FeatureCollection', features: DATA.cells.map(([h, layer, value, pop, note]) => {
+      if (!cellIds.has(h)) cellIds.set(h, cellIds.size);
+      const properties = { h3: h, layer, value };
+      if (pop != null) properties.pop = pop;
+      if (note != null) properties.note = note;
+      return { type: 'Feature', id: cellIds.get(h), geometry: { type: 'Polygon', coordinates: [h3.cellToBoundary(h, true)] }, properties };
+    }) };
+  }
+  // Titles and labels carry text from external APIs (geocoder, POI names) —
+  // escape before touching innerHTML.
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (id) => document.getElementById(id);
+
+  // Pin glyphs, drawn white on the pin's colour (24-unit box).
+  const G = 'fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+  const GF = 'fill="#fff"';
+  const ICONS = {
+    pin: `<circle cx="12" cy="12" r="4" ${GF}/>`,
+    origin: `<circle cx="12" cy="12" r="6.5" ${G}/><circle cx="12" cy="12" r="2.5" ${GF}/>`,
+    store: `<path d="M4 10h16l-1.6-5H5.6zM5.5 10v9h13v-9M10 19v-5h4v5" ${G}/>`,
+    proposed: `<path d="M12 6v12M6 12h12" ${G}/>`,
+    competitor: `<path d="M6 21V4M6 5h11l-2.5 4L17 13H6" ${G}/>`,
+    destination: `<path d="M5 20V7l7-3 7 3v13M4 20h16M10 20v-4h4v4M9 10h.01M15 10h.01" ${G}/>`,
+    person: `<circle cx="12" cy="8" r="3.5" ${G}/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5" ${G}/>`,
+    poi: `<circle cx="12" cy="12" r="5" ${GF}/>`,
+    fair: `<path d="M12 4v16M6 20h12M5 8h14M5 8l-2.5 5a2.5 2.5 0 0 0 5 0zM19 8l-2.5 5a2.5 2.5 0 0 0 5 0z" ${G}/>`,
+    central: `<circle cx="12" cy="12" r="6.5" ${G}/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" ${G}/>`,
+    'route-start': `<path d="M9 6.5l8.5 5.5L9 17.5z" ${GF}/>`,
+    'route-end': `<rect x="7" y="7" width="10" height="10" rx="1.5" ${GF}/>`,
+    rail: `<rect x="6" y="3.5" width="12" height="13" rx="3" ${G}/><path d="M6 10.5h12M9 20.5l1.5-4M15 20.5l-1.5-4" ${G}/>`,
+    bus: `<rect x="5" y="4" width="14" height="13" rx="2" ${G}/><path d="M5 11h14M8 17v3M16 17v3" ${G}/>`,
+    metro: `<path d="M6 18V6l6 7 6-7v12" ${G}/>`,
+    tram: `<rect x="6" y="6" width="12" height="11" rx="2.5" ${G}/><path d="M9 2.5h6M12 2.5V6M6 12h12M8.5 21l1.5-4M15.5 21l-1.5-4" ${G}/>`,
+    ferry: `<path d="M3.5 15l2.5 4.5h12l2.5-4.5zM7 15V9.5h10V15M12 9.5V5" ${G}/>`,
+  };
+  const glyph = (name) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.pin) + '</svg>';
+  const pinClass = (icon) => 'pin' + (icon === 'poi' ? ' small' : '') + (icon === 'proposed' ? ' proposed' : '');
+  const EYE = '<svg class="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
+    + '<svg class="shut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+
+  // The title card: the map's title and one line on what it shows.
+  $('title').textContent = DATA.title;
+  $('desc').textContent = DATA.description;
+  $('desc').hidden = !DATA.description;
+  $('made').textContent = DATA.made;
+  document.title = DATA.title;
+
+  const mins = (s) => (s < 60 ? '<1' : Math.round(s / 60)) + ' min';
+  const fmtValue = (unit, v) => {
+    if (!unit) return '';
+    if (v == null) return unit === 'seconds' ? 'no travel time' : 'no value';
+    if (unit === 'seconds') return mins(v);
+    if (unit === 'share') return Math.round(v * 100) + '%';
+    if (unit === 'score') return 'score ' + (+v).toFixed(3);
+    return (+v).toLocaleString() + ' ' + unit;
+  };
+
+  // A layer drawn by a legend row; the row hides, shows and focuses it.
+  const rowOfLayer = [];
+  DATA.legend.forEach((r, i) => (r.layers || []).forEach((l) => (rowOfLayer[l] = i)));
+  const hidden = new Set();     // legend rows switched off
+  let focus = null;             // the legend row isolated, or null
+  let moved = false;            // the user moved the map or focused a row
+
+  const map = new maplibregl.Map({
+    container: 'map',
+    style: DATA.style,
+    // The key goes on tile requests only.
+    transformRequest: (url) =>
+      url.includes('/data/') && url.endsWith('.pbf')
+        ? { url: url + (url.includes('?') ? '&' : '?') + 'key=' + DATA.ttKey }
+        : { url },
+    attributionControl: { customAttribution: '<a href="https://traveltime.com" target="_blank">Created with TravelTime API</a>' },
+    bounds: DATA.bounds,
+    fitBoundsOptions: { padding: 40 },
+  });
+  // Keep what the view fits to clear of the panel on a wide window.
+  const pad = () => {
+    const p = $('panel').getBoundingClientRect();
+    const wide = window.innerWidth > 640;
+    return {
+      top: wide ? 40 : Math.min(p.bottom + 16, window.innerHeight / 2), bottom: 40,
+      left: wide ? p.right + 32 : 24, right: wide ? 64 : 24,
+    };
+  };
+  const fit = (b, opts) => b && map.fitBounds(b, { padding: pad(), maxZoom: 15, ...opts });
+
+  class ResetControl {
+    onAdd() {
+      this.el = document.createElement('div');
+      this.el.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+      this.el.innerHTML = '<button type="button" class="ctrl-reset" title="Reset view" aria-label="Reset view">'
+        + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6M15 4h5v5M9 20H4v-5"/></svg></button>';
+      this.el.querySelector('button').addEventListener('click', () => { setFocus(null); fit(DATA.bounds); });
+      return this.el;
+    }
+    onRemove() { this.el.remove(); }
+  }
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  map.addControl(new ResetControl(), 'top-right');
+  map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+
+  // --- The legend -----------------------------------------------------------
+  const legend = $('legend');
+  const swatch = (r) => {
+    if (r.kind === 'pin') return '<span class="' + pinClass(r.icon) + ' legend-pin" style="background:' + esc(r.color) + '">' + glyph(r.icon) + '</span>';
+    if (r.kind === 'line') return '<span class="sw line" style="background:' + esc(r.color) + '"></span>';
+    return '<span class="sw' + (r.edge ? ' edge ' + esc(r.edge) : '') + '" style="background:' + esc(r.color)
+      + (r.edge ? ';border-color:' + esc(r.color) : '') + '"></span>';
+  };
+  const figures = (f) => (f.people != null ? '<b>' + f.people.toLocaleString() + ' people</b> · ' : '')
+    + f.cells.toLocaleString() + (f.cells === 1 ? ' cell' : ' cells');
+  // The grey of an area's cells with no value, keyed beside its scale.
+  const noValue = (r) => (r.missing ? '<span class="sw nv" style="background:' + esc(r.missing) + '"></span><span>no value</span>' : '');
+  const rowHtml = (r, i) =>
+    '<div class="row' + (r.heading ? ' in' : '') + '" data-row="' + i + '">'
+    + '<button class="eye" type="button" aria-pressed="true" title="Hide or show" aria-label="Hide or show ' + esc(r.name || r.label) + '">' + EYE + '</button>'
+    + '<button class="name" type="button" title="Focus on this">' + swatch(r)
+    + '<span class="lb">' + esc(r.label)
+    + (r.cells != null ? '<span class="fig">' + figures(r) + '</span>' : '')
+    + (r.shade ? '<span class="ramp"><span>' + esc(fmtValue(r.unit, r.shade[0])) + '</span><span class="bar" style="background:linear-gradient(90deg,'
+        + (r.ramp ? r.ramp.map(esc).join(',') : esc(r.color) + ',' + esc(r.color) + '33')
+        + ')"></span><span>' + esc(fmtValue(r.unit, r.shade[1])) + '</span>' + noValue(r) + '</span>'
+      : r.missing ? '<span class="ramp">' + noValue(r) + '</span>' : '')
+    + '</span>' + (r.count > 1 ? '<span class="ct">' + r.count.toLocaleString() + '</span>' : '')
+    + '</button></div>';
+  const GROUPS = [['area', 'Areas'], ['shape', 'Shapes'], ['line', 'Lines'], ['pin', 'Points']];
+  const used = GROUPS.filter(([k]) => DATA.legend.some((r) => r.kind === k));
+  legend.innerHTML = used.map(([k, name]) =>
+    (used.length > 1 ? '<h5>' + name + '</h5>' : '')
+    + DATA.legend.map((r, i) => (r.kind !== k ? ''
+      : (r.heading && r.heading !== DATA.legend[i - 1]?.heading ? '<p class="sub">' + esc(r.heading) + '</p>' : '')
+        + rowHtml(r, i))).join('')
+    + (k === 'area' && DATA.total ? '<p class="total">All areas: ' + figures(DATA.total) + '</p>' : '')
+  ).join('') + (DATA.legend.length ? '<p class="hint">' + (DATA.areas.features.length ? 'Hover a cell for details, click to pin it. ' : DATA.shapes.features.length ? 'Hover a shape for its name, click to pin it. ' : '')
+    + 'Click a name to focus on it; Esc clears.</p>' : '');
+  if (!DATA.legend.length) $('legend-head').hidden = true;
+  const rowEl = (i) => legend.querySelector('.row[data-row="' + i + '"]');
+
+  const panel = $('panel');
+  // The button says what a click does to the legend as it is now, however
+  // wide the window was when the map opened.
+  const syncFold = () => {
+    const folded = panel.classList.contains('folded');
+    $('collapse').textContent = folded ? 'Show' : 'Hide';
+    $('collapse').setAttribute('aria-expanded', String(!folded));
+  };
+  if (window.innerWidth <= 640) panel.classList.add('folded');
+  syncFold();
+  $('collapse').addEventListener('click', () => {
+    panel.classList.toggle('folded');
+    syncFold();
+  });
+
+  // --- Pins -------------------------------------------------------------------
+  // Full-size pins carry their name on the map while there are few enough
+  // to read; past that, and for POI dots, the name waits for a hover.
+  // Labels are not checked for collisions; the cap keeps overlaps rare.
+  const LABEL_MAX = 12;
+  let openCard = null;  // the one pin card showing
+  const labelled = (DATA.markers || []).filter((m) => m.icon !== 'poi').length <= LABEL_MAX;
+  const pins = (DATA.markers || []).map((m) => {
+    const el = document.createElement('div');
+    el.className = pinClass(m.icon) + (m.number != null ? ' num' : '');
+    el.style.background = m.color;
+    if (m.number != null) el.textContent = m.number;
+    else el.innerHTML = glyph(m.icon);
+    if (labelled && m.icon !== 'poi' && m.label) el.insertAdjacentHTML('beforeend', '<span class="pl">' + esc(m.label) + '</span>');
+    // The card names the pin, and under it what the pin is: its legend row.
+    const row = DATA.legend[m.row];
+    const what = row && (row.name || row.label);
+    const popup = new maplibregl.Popup({ offset: 14, closeButton: false })
+      .setHTML('<b>' + esc(m.label || '') + '</b>' + (what && what !== m.label ? '<span>' + esc(what) + '</span>' : ''));
+    popup.setLngLat([m.lng, m.lat]);
+    const pin = new maplibregl.Marker({ element: el }).setLngLat([m.lng, m.lat]);
+    // A mouse hover or keyboard focus shows the card; a tap, click, Enter or
+    // Space opens it. One card is open at a time; a tap on the map closes it.
+    // A cell card queued for the next frame would reopen beside the pin's.
+    const show = () => {
+      cancelAnimationFrame(frame);
+      frame = null;
+      hideTip();
+      openCard?.remove();
+      (openCard = popup).addTo(map);
+    };
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(); });
+    el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') popup.remove(); });
+    el.addEventListener('focus', show);
+    el.addEventListener('blur', () => popup.remove());
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } });
+    el.addEventListener('click', (e) => { e.stopPropagation(); show(); });
+    return { pin, el, popup, row: m.row, label: m.label || '' };
+  });
+
+  // --- Show/hide and focus ------------------------------------------------------
+  // One opacity factor per fill layer and per legend row: 0 hidden, dim when
+  // another row has focus, 1 otherwise. Paint changes only, so a 50k-cell map
+  // restyles without rebuilding its tiles.
+  const DIM = 0.12;
+  const rowFactor = (r) => (hidden.has(r) ? 0 : focus == null || focus === r ? 1 : DIM);
+  const layerVisible = (l) => !hidden.has(rowOfLayer[l]);
+  let restyle = () => {};
+
+  function setFocus(r) {
+    focus = r;
+    legend.querySelectorAll('.row').forEach((el) => el.classList.toggle('focus', +el.dataset.row === r));
+    if (r != null) {
+      moved = true;
+      if (hidden.has(r)) setHidden(r, false);
+      fit(DATA.legend[r].bounds);
+    }
+    restyle();
+  }
+  function setHidden(r, off) {
+    off ? hidden.add(r) : hidden.delete(r);
+    const el = rowEl(r);
+    el.classList.toggle('off', off);
+    el.querySelector('.eye').setAttribute('aria-pressed', String(!off));
+    $('showall').hidden = hidden.size === 0;
+    // Clear the row's highlight too, not just the state.
+    if (off && focus === r) setFocus(null);
+    restyle();
+  }
+  legend.addEventListener('click', (e) => {
+    const row = e.target.closest('.row');
+    if (!row) return;
+    const r = +row.dataset.row;
+    if (e.target.closest('.eye')) setHidden(r, !hidden.has(r));
+    else if (e.target.closest('.name')) setFocus(focus === r ? null : r);
+  });
+  $('showall').addEventListener('click', () => { [...hidden].forEach((r) => setHidden(r, false)); });
+
+  // One map source per fill layer, so hiding, dimming and focusing are a
+  // visibility or a constant opacity — changes MapLibre makes without
+  // rebuilding tiles, which takes seconds on a map of tens of thousands of cells.
+  const layerCells = DATA.layers.map(() => []);
+  for (const f of DATA.areas.features) layerCells[f.properties.layer].push(f);
+  const rgba = (hex, a) => {
+    const n = parseInt(String(hex).slice(1), 16);
+    return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+  };
+  // Overlapping areas (catchments of neighbouring sites) draw see-through,
+  // so each one shows under the next and ground several cover reads darker;
+  // each also gets an edge in its own colour. Areas that tile without
+  // overlapping keep solid fills and per-cell borders — shaded near to far
+  // by travel time where the layer asks for it, through the fill colour's
+  // own alpha so the opacity stays free for show/hide and focus.
+  // A boundary (a district picked by name) is the frame for the rest: a
+  // faint fill inside its outline, with no per-cell borders.
+  const seeThrough = (L) => DATA.overlap || L.boundary;
+  const baseOpacity = (L) => (L.shade ? 1 : L.opacity ?? (L.boundary ? 0.12 : DATA.overlap ? 0.3 : 0.65));
+  const borderOpacity = (L) => (L.shade ? 0.25 : 0.9);
+  const fillColor = (L) => (L.ramp
+    // The whole scale, evenly across the layer's values.
+    ? ['interpolate', ['linear'], ['coalesce', ['get', 'value'], L.shade[1]],
+        ...L.ramp.flatMap((c, k) => [L.shade[0] + (L.shade[1] - L.shade[0]) * k / (L.ramp.length - 1), rgba(c, L.alpha ?? 0.72)])]
+    : L.shade
+    ? ['interpolate', ['linear'], ['coalesce', ['get', 'value'], L.shade[1]],
+        L.shade[0], rgba(L.color, 0.8), L.shade[1], rgba(L.color, 0.18)]
+    : L.color);
+  map.on('load', () => {
+    DATA.layers.forEach((L, l) => {
+      map.addSource('cells-' + l, { type: 'geojson', data: { type: 'FeatureCollection', features: layerCells[l] } });
+      map.addLayer({
+        id: 'fill-' + l, type: 'fill', source: 'cells-' + l,
+        paint: {
+          'fill-color': L.missing
+            ? ['case', ['==', ['typeof', ['get', 'value']], 'number'], fillColor(L), rgba(L.missing, L.alpha ?? 0.72)]
+            : fillColor(L),
+          'fill-opacity': baseOpacity(L),
+          // Antialiased edges of adjacent see-through cells overlap into a
+          // visible hex seam; without their per-cell borders they need none.
+          'fill-antialias': !seeThrough(L),
+        },
+      });
+      if (!seeThrough(L)) {
+        map.addLayer({
+          id: 'border-' + l, type: 'line', source: 'cells-' + l,
+          // A shaded layer's cells keep only a faint border, or it would
+          // redraw the flat colour the shading replaces.
+          paint: { 'line-color': L.color, 'line-width': 0.8, 'line-opacity': borderOpacity(L) },
+        });
+      }
+    });
+    map.addSource('outlines', { type: 'geojson', data: DATA.outlines });
+    map.addLayer({
+      id: 'outlines-casing', type: 'line', source: 'outlines',
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#fff', 'line-width': 4.5, 'line-opacity': 0.9 },
+    });
+    // Solid, dashed or dotted by each layer's `dash`: a catchment's rings
+    // step through them outward, and a repeated palette colour moves on.
+    const DASHES = [null, [4, 2], [0.5, 1.8]];
+    const OUTLINES = DASHES.map((_, k) => 'outlines-' + k);
+    DASHES.forEach((dash, k) => map.addLayer({
+      id: OUTLINES[k], type: 'line', source: 'outlines',
+      filter: ['==', ['get', 'dash'], k],
+      layout: { 'line-join': 'round', 'line-cap': dash ? 'round' : 'butt' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, ...(dash && { 'line-dasharray': dash }) },
+    }));
+    // Polygon isochrones: see-through fills, each edged in its own colour and
+    // its band's line style, as overlapping catchments are.
+    map.addSource('shapes', { type: 'geojson', data: DATA.shapes });
+    map.addLayer({
+      id: 'shapes-fill', type: 'fill', source: 'shapes',
+      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.22 },
+    });
+    map.addLayer({
+      id: 'shapes-casing', type: 'line', source: 'shapes',
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#fff', 'line-width': 4.5, 'line-opacity': 0.9 },
+    });
+    const SHAPE_LINES = DASHES.map((_, k) => 'shapes-line-' + k);
+    DASHES.forEach((dash, k) => map.addLayer({
+      id: SHAPE_LINES[k], type: 'line', source: 'shapes',
+      filter: ['==', ['get', 'dash'], k],
+      layout: { 'line-join': 'round', 'line-cap': dash ? 'round' : 'butt' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, ...(dash && { 'line-dasharray': dash }) },
+    }));
+    map.addSource('lines', { type: 'geojson', data: DATA.lines });
+    map.addLayer({
+      id: 'lines-casing', type: 'line', source: 'lines',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#fff', 'line-width': ['+', ['get', 'width'], 3], 'line-opacity': 0.85 },
+    });
+    map.addLayer({
+      id: 'lines', type: 'line', source: 'lines',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'] },
+    });
+    // The cell under the pointer, edged so it stands out from its neighbours.
+    map.addSource('hover', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({
+      id: 'hover-casing', type: 'line', source: 'hover',
+      paint: { 'line-color': '#fff', 'line-width': 4 },
+    });
+    map.addLayer({
+      id: 'hover-line', type: 'line', source: 'hover',
+      paint: { 'line-color': '#000', 'line-width': 1.8 },
+    });
+    // After addTo, which names every marker "Map marker": a pin is read out by its own name.
+    pins.forEach((p) => { p.pin.addTo(map); p.el.setAttribute('aria-label', p.label); });
+
+    restyle = () => {
+      DATA.layers.forEach((L, l) => {
+        const f = rowFactor(rowOfLayer[l]);
+        const vis = f === 0 ? 'none' : 'visible';
+        map.setLayoutProperty('fill-' + l, 'visibility', vis);
+        map.setPaintProperty('fill-' + l, 'fill-opacity', baseOpacity(L) * f);
+        if (map.getLayer('border-' + l)) {
+          map.setLayoutProperty('border-' + l, 'visibility', vis);
+          map.setPaintProperty('border-' + l, 'line-opacity', borderOpacity(L) * f);
+        }
+      });
+      // A dimmed area's edge goes, so the focused one reads on its own. The
+      // edges and lines are a handful of features, cheap to restyle by feature.
+      const edge = ['at', ['get', 'layer'], ['literal', DATA.layers.map((_, l) => (rowFactor(rowOfLayer[l]) === 1 ? 1 : 0))]];
+      map.setPaintProperty('outlines-casing', 'line-opacity', ['*', 0.9, edge]);
+      OUTLINES.forEach((id) => map.setPaintProperty(id, 'line-opacity', edge));
+      const rf = ['at', ['get', 'row'], ['literal', DATA.legend.map((_, r) => rowFactor(r))]];
+      map.setPaintProperty('shapes-fill', 'fill-opacity', ['*', 0.22, rf]);
+      map.setPaintProperty('shapes-casing', 'line-opacity', ['*', 0.9, rf]);
+      SHAPE_LINES.forEach((id) => map.setPaintProperty(id, 'line-opacity', rf));
+      map.setPaintProperty('lines', 'line-opacity', rf);
+      map.setPaintProperty('lines-casing', 'line-opacity', ['*', 0.85, rf]);
+      // A pin that belongs to a fill layer hides and dims along with it.
+      for (const p of pins) {
+        const f = rowFactor(p.row);
+        p.el.style.display = f === 0 ? 'none' : '';
+        p.el.classList.toggle('dim', f > 0 && f < 1);
+        if (f === 0) p.popup.remove();
+      }
+      // A pinned card whose every layer is now hidden describes nothing.
+      if (pinned && !showTip(pinned.point, pinned.lngLat, true)) unpin();
+    };
+    restyle();
+  });
+
+  // --- Cell details on hover (click to pin) -------------------------------------
+  // Cells are found by a grid index over their own outlines rather than by
+  // asking the renderer, which is too slow per pointer move on a large map:
+  // the pointer's grid square holds the few cells to test.
+  const index = new Map();
+  let step = 0;
+  const bbox = (ring) => {
+    let w = 180, s = 90, e = -180, n = -90;
+    for (const [x, y] of ring) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+    return [w, s, e, n];
+  };
+  if (DATA.areas.features.length) {
+    const [w, s, e, n] = bbox(DATA.areas.features[0].geometry.coordinates[0]);
+    step = Math.max(e - w, n - s) * 2;
+    for (const f of DATA.areas.features) {
+      const [fw, fs, fe, fn] = f.bbox = bbox(f.geometry.coordinates[0]);
+      for (let i = Math.floor(fw / step); i <= Math.floor(fe / step); i++) {
+        for (let j = Math.floor(fs / step); j <= Math.floor(fn / step); j++) {
+          const k = i + ':' + j;
+          (index.get(k) || index.set(k, []).get(k)).push(f);
+        }
+      }
+    }
+  }
+  const inside = ([x, y], ring) => {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  const tip = $('tip');
+  let pinned = null;   // { point, lngLat } of the pinned card
+  let hoverKey = null;
+  const hoverSource = () => map.getSource('hover');
+  const queryAt = (point, lngLat) => {
+    const cells = [];
+    if (step) {
+      const at = [lngLat.lng, lngLat.lat];
+      const seen = new Set();
+      for (const f of index.get(Math.floor(at[0] / step) + ':' + Math.floor(at[1] / step)) || []) {
+        const l = f.properties.layer;
+        const [w, s, e, n] = f.bbox;
+        if (seen.has(l) || !layerVisible(l) || at[0] < w || at[0] > e || at[1] < s || at[1] > n) continue;
+        if (!inside(at, f.geometry.coordinates[0])) continue;
+        seen.add(l);
+        cells.push(f);
+      }
+      // Draw order puts the last layer on top; list the top one first.
+      cells.sort((a, b) => b.properties.layer - a.properties.layer);
+    }
+    const lines = map.getLayer('lines')
+      ? map.queryRenderedFeatures(point, { layers: ['lines'] }).filter((f) => !hidden.has(f.properties.row))
+      : [];
+    // A shape shows once however many of its parts are under the pointer.
+    const shapes = [];
+    if (map.getLayer('shapes-fill')) {
+      const rows = new Set();
+      for (const f of map.queryRenderedFeatures(point, { layers: ['shapes-fill'] })) {
+        if (hidden.has(f.properties.row) || rows.has(f.properties.row)) continue;
+        rows.add(f.properties.row);
+        shapes.push(f);
+      }
+    }
+    return { cells, lines, shapes };
+  };
+  function hideTip() {
+    if (pinned) return;
+    tip.style.display = 'none';
+    hoverKey = null;
+    hoverSource()?.setData({ type: 'FeatureCollection', features: [] });
+  }
+  function showTip(point, lngLat, pin) {
+    const { cells, lines, shapes } = queryAt(point, lngLat);
+    if (!cells.length && !lines.length && !shapes.length) { if (!pin) hideTip(); return false; }
+    const key = cells.map((f) => f.id + ':' + f.properties.layer).join(',') + '|' + lines.map((f) => f.properties.row).join(',')
+      + '|' + shapes.map((f) => f.properties.row).join(',');
+    if (!pin && key === hoverKey && tip.style.display === 'block') { place(point); return true; }
+    hoverKey = key;
+    const focusButton = (r) => '<button class="fb" type="button" data-focus="' + r + '">' + (focus === r ? 'Unfocus' : 'Focus') + '</button>';
+    const rows = cells.map((f) => {
+      const p = f.properties;
+      const L = DATA.layers[p.layer];
+      const v = fmtValue(L.unit, p.value);
+      return '<div class="tr"><i class="dot" style="background:' + esc(L.color) + '"></i><span class="tl">' + esc(L.label)
+        + focusButton(rowOfLayer[p.layer]) + '</span>'
+        + (v ? '<span class="tv">' + esc(v) + '</span>' : '') + '</div>'
+        + (p.note ? '<div class="note">' + esc(p.note) + '</div>' : '');
+    });
+    for (const f of shapes) {
+      rows.push('<div class="tr"><i class="dot" style="background:' + esc(f.properties.color) + '"></i><span class="tl">'
+        + esc(f.properties.label) + focusButton(f.properties.row) + '</span></div>');
+    }
+    for (const f of lines) {
+      rows.push('<div class="tr"><i class="dot" style="background:' + esc(f.properties.color) + '"></i><span class="tl">'
+        + esc(f.properties.label) + focusButton(f.properties.row) + '</span></div>');
+    }
+    const pop = cells.find((f) => f.properties.pop != null);
+    if (pop) rows.push('<div class="pop">Population ' + (+pop.properties.pop).toLocaleString() + '</div>');
+    const h3 = cells.length ? cells[0].properties.h3 : null;
+    tip.innerHTML = '<button class="x" type="button" aria-label="Close">×</button>' + rows.join('')
+      + (h3 ? '<div class="foot">Cell ' + esc(h3) + '</div>' : '');
+    tip.className = pin ? 'pinned' : '';
+    tip.style.display = 'block';
+    place(point);
+    hoverSource()?.setData({ type: 'FeatureCollection', features: cells.length ? [{ type: 'Feature', geometry: cells[0].geometry, properties: {} }] : [] });
+    return true;
+  }
+  // Beside the pointer, flipped to stay inside the window.
+  function place(point) {
+    const w = tip.offsetWidth, h = tip.offsetHeight, W = window.innerWidth, H = window.innerHeight;
+    let x = point.x + 14, y = point.y + 14;
+    if (x + w > W - 8) x = Math.max(8, point.x - w - 14);
+    if (y + h > H - 8) y = Math.max(8, point.y - h - 14);
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  }
+  function unpin() {
+    pinned = null;
+    tip.className = '';
+    hideTip();
+  }
+  // One query per animation frame however fast the pointer moves, so hover
+  // stays smooth over 50k cells.
+  let frame = null, lastMove = null;
+  // Pins sit over the map; a pointer on one is on the pin, not the cell.
+  const onPin = (e) => !!e.originalEvent?.target?.closest?.('.pin');
+  map.on('mousemove', (e) => {
+    if (onPin(e)) return;
+    lastMove = e;
+    if (pinned || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      const hit = showTip(lastMove.point, lastMove.lngLat, false);
+      map.getCanvas().style.cursor = hit ? 'pointer' : '';
+    });
+  });
+  map.on('mouseout', () => hideTip());
+  map.on('move', () => {
+    if (pinned) {
+      pinned.point = map.project(pinned.lngLat);
+      place(pinned.point);
+    }
+  });
+  map.on('click', (e) => {
+    if (onPin(e)) return;
+    if (pinned) unpin();
+    if (showTip(e.point, e.lngLat, true)) {
+      pinned = { point: e.point, lngLat: e.lngLat };
+    } else if (focus != null) {
+      // A click on empty map clears the focus.
+      setFocus(null);
+    }
+  });
+  tip.addEventListener('click', (e) => {
+    if (e.target.closest('.x')) { unpin(); return; }
+    const fb = e.target.closest('.fb');
+    if (fb) {
+      const r = +fb.dataset.focus;
+      unpin();
+      setFocus(focus === r ? null : r);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    unpin();
+    setFocus(null);
+  });
+  // Tiles were loading when the first fit ran; fit again clear of the panel.
+  map.once('load', () => fit(DATA.bounds, { animate: false }));
+  // MapLibre skips its size observer's first report, which a host that starts
+  // collapsed delivers only on expand; the window resize still fires. Refit until
+  // the user picks a view: moves the map or focuses a legend row.
+  map.on('movestart', (e) => { if (e.originalEvent) moved = true; });
+  window.addEventListener('resize', () => {
+    map.resize();
+    if (!moved) fit(DATA.bounds, { animate: false });
+  });
+}
+  if (DATA) draw(DATA);
+  else {
+    // Served as an MCP App (no data inlined): the chat host hands over the
+    // make_map result, whose `_meta` carries what the file would have inlined.
+    const HEIGHT = 560;
+    document.documentElement.style.height = HEIGHT + 'px';
+    document.getElementById('title').textContent = 'Loading the map…';
+    document.getElementById('desc').textContent = "If it doesn't appear, open the HTML file make_map wrote.";
+    const send = (msg) => window.parent.postMessage({ jsonrpc: '2.0', ...msg }, '*');
+    const resize = (h) => {
+      document.documentElement.style.height = h + 'px';
+      send({ method: 'ui/notifications/size-changed', params: { height: h } });
+    };
+    let drawn = false, file;
+    const show = (map) => {
+      drawn = true;
+      resize(HEIGHT);
+      draw(map);
+    };
+    const none = (expired) => {
+      document.getElementById('title').textContent = 'No map to show';
+      document.getElementById('desc').textContent = expired
+        ? "This map's file was removed with its old run; ask for the map again."
+        : file
+        ? `The map's data didn't reach this view; open ${file} in a browser.`
+        : 'The reply below says why.';
+      resize(120);
+    };
+    window.addEventListener('message', (e) => {
+      const m = e.data;
+      if (e.source !== window.parent || !m) return;
+      if (m.id === 1 && m.result) {
+        send({ method: 'ui/notifications/initialized' });
+        send({ method: 'ui/notifications/size-changed', params: { height: HEIGHT } });
+      }
+      if (m.id === 2 && !m.method && !drawn) {
+        const map = m.result?._meta?.['traveltime-mcp/map'];
+        return map ? show(map) : none(m.result?._meta?.['traveltime-mcp/expired']);
+      }
+      // Hosts may send the result more than once; draw the first that has a
+      // map. Without one, make_map either refused (the reply says why) or
+      // wrote the file but the host didn't keep `_meta`, as on reopening a
+      // chat: then the server reads the map's data back from the file.
+      if (m.method !== 'ui/notifications/tool-result' || drawn) return;
+      const map = m.params?._meta?.['traveltime-mcp/map'];
+      if (map) show(map);
+      else if (file) return;  // asked already
+      else if ((file = m.params?.structuredContent?.ids?.file)) send({ id: 2, method: 'tools/call', params: { name: 'reload_map', arguments: { file } } });
+      else none();
+    });
+    send({ id: 1, method: 'ui/initialize', params: {
+      protocolVersion: '2026-01-26', appInfo: { name: 'traveltime-mcp map', version: '1' }, appCapabilities: {},
+    } });
+  }
+</script>
+</body>
+</html>

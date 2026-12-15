@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "traveltime-mcp": {
+      "command": "uv",
+      "args": ["run", "--frozen", "traveltime-mcp"],
+      "env": {
+        "TRAVELTIME_APP_ID": "${TRAVELTIME_APP_ID}",
+        "TRAVELTIME_API_KEY": "${TRAVELTIME_API_KEY}"
+      }
+    }
+  }
+}

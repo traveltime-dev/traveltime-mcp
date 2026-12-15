@@ -1,0 +1,121 @@
+[project]
+name = "traveltime-mcp"
+dynamic = ["version"]
+description = "TravelTime location-intelligence MCP server: travel times, catchments, market share, coverage gaps, network adequacy and more"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+keywords = ["mcp", "traveltime", "location-intelligence", "isochrone", "gis"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = [
+    "mcp>=2.0,<3",
+    "traveltimepy>=4.12,<5",
+    "httpx2>=2.10,<3",
+    "h3>=4.1,<5",
+    "tzfpy>=1,<2",
+    "tzdata>=2026.4",
+    "openpyxl>=3.1,<4",
+    "python-calamine>=0.3,<1",
+]
+
+[project.urls]
+Homepage = "https://github.com/traveltime-dev/traveltime-mcp"
+Documentation = "https://github.com/traveltime-dev/traveltime-mcp"
+
+[project.scripts]
+traveltime-mcp = "traveltime_mcp.server:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+    "import-linter>=2.0",
+    "mypy>=1.13",
+    "pyyaml>=6",
+]
+build = ["pyinstaller==6.22.3"]
+# The plugins install only this group: `uv run` can't skip building the project, and a
+# plugin copy has no git for the version.
+server = [
+    "mcp>=2.0,<3",
+    "traveltimepy>=4.12,<5",
+    "httpx2>=2.10,<3",
+    "h3>=4.1,<5",
+    "tzfpy>=1,<2",
+    "tzdata>=2026.4",
+    "openpyxl>=3.1,<4",
+    "python-calamine>=0.3,<1",
+]
+
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/traveltime_mcp"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# The user-facing text is typeset: en dashes, minus signs and multiplication signs are meant.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["traveltime_mcp.clients.traveltime.Search"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-m 'not contract'"
+# CI sets PYTHONWARNDEFAULTENCODING; openpyxl's own temp files are exempt.
+filterwarnings = ["error::EncodingWarning", 'ignore::EncodingWarning:openpyxl\.']
+markers = ["contract: runs against the live Data API"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+python_version = "3.11"
+
+[[tool.mypy.overrides]]
+# h3 and openpyxl ship no type information.
+module = ["h3", "openpyxl.*"]
+ignore_missing_imports = true
+
+[tool.importlinter]
+root_package = "traveltime_mcp"
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture"
+type = "layers"
+layers = [
+    "tools",
+    "engine",
+    "results",
+    "render",
+    "core",
+    "clients",
+]
+containers = ["traveltime_mcp"]
+
+[tool.uv]
+# Supply-chain floor: only resolve package releases at least 24 hours old (matches uv.lock).
+exclude-newer = "24 hours"
+# Our own SDK, published by its own release workflow.
+exclude-newer-package = { traveltimepy = false }
+# The version comes from git, so a new commit or tag reinstalls the package.
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]

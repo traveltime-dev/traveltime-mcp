@@ -1,0 +1,68 @@
+{
+  "name": "traveltime",
+  "displayName": "TravelTime Location Intelligence",
+  "version": "1.0.0",
+  "description": "Travel times, catchments and who lives near: the traveltime-mcp server and its location-intelligence skill.",
+  "author": {
+    "name": "TravelTime",
+    "url": "https://traveltime.com"
+  },
+  "homepage": "https://github.com/traveltime-dev/traveltime-mcp",
+  "license": "MIT",
+  "skills": "./src/traveltime_mcp/skills/",
+  "mcpServers": {
+    "traveltime-mcp": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "--frozen",
+        "--isolated",
+        "--python",
+        "3.13",
+        "--only-group",
+        "server",
+        "--no-build",
+        "--no-config",
+        "${CLAUDE_PLUGIN_ROOT}/src/traveltime_mcp_server.py"
+      ],
+      "env": {
+        "TRAVELTIME_APP_ID": "${user_config.traveltime_app_id}",
+        "TRAVELTIME_API_KEY": "${user_config.traveltime_api_key}",
+        "TRAVELTIME_HPM": "${user_config.traveltime_hpm}",
+        "TRAVELTIME_DATA_API_HPM": "${user_config.data_api_hpm}"
+      }
+    }
+  },
+  "userConfig": {
+    "traveltime_app_id": {
+      "type": "string",
+      "title": "TravelTime Application ID",
+      "description": "From your account at https://account.traveltime.com",
+      "required": true
+    },
+    "traveltime_api_key": {
+      "type": "string",
+      "title": "TravelTime API Key",
+      "description": "From your account at https://account.traveltime.com",
+      "sensitive": true,
+      "required": true
+    },
+    "traveltime_hpm": {
+      "type": "number",
+      "title": "TravelTime hits per minute",
+      "description": "Your key's rate limit. 120 is the Basic plan's current limit; on Production, enter the figure in your Order.",
+      "default": 120,
+      "min": 1,
+      "required": false
+    },
+    "data_api_hpm": {
+      "type": "number",
+      "title": "Data API requests per minute",
+      "description": "Your key's Data API rate limit. Leave empty for 120.",
+      "min": 1,
+      "required": false
+    }
+  }
+}

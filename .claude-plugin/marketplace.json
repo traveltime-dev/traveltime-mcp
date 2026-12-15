@@ -1,0 +1,13 @@
+{
+  "name": "traveltime-mcp",
+  "owner": {
+    "name": "TravelTime",
+    "url": "https://github.com/traveltime-dev"
+  },
+  "plugins": [
+    {
+      "name": "traveltime",
+      "source": "./"
+    }
+  ]
+}

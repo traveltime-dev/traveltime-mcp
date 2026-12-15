@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  # Builds the bundles without releasing, to try the platform builds before a release.
+  workflow_dispatch:
+
+jobs:
+  # One Claude Desktop bundle per platform: compiled dependencies can't be shared.
+  binary:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, platform: darwin-arm64 }
+          - { os: windows-latest, platform: win32-x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # The version comes from the latest tag.
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: "3.11"
+      - run: uv run --locked --no-dev --group build pyinstaller --name traveltime-mcp --collect-data traveltime_mcp --collect-data tzdata --copy-metadata traveltime-mcp src/traveltime_mcp/server.py
+      # Exits non-zero if the build left out a module the server imports.
+      - run: dist/traveltime-mcp/traveltime-mcp < /dev/null
+      - run: uv run --no-project python -X warn_default_encoding -W error::EncodingWarning packaging/stage_binary.py dist/traveltime-mcp stage
+      - run: npx @anthropic-ai/mcpb@2.1.2 pack stage traveltime-mcp-${{ matrix.platform }}.mcpb
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: traveltime-mcp-${{ matrix.platform }}
+          path: traveltime-mcp-${{ matrix.platform }}.mcpb
+
+  build:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # The version comes from the latest tag.
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: "3.11"
+      - run: uv sync --locked
+      - run: uv run pytest
+      - run: uv build
+      # A tag that isn't v + the PEP 440 version fails here: v1.0.0-pre builds 1.0.0rc0.
+      - run: '[[ $GITHUB_REF_NAME == v* ]] && test -f "dist/traveltime_mcp-${GITHUB_REF_NAME#v}-py3-none-any.whl"'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist
+          path: dist
+
+  # Only this job can publish, and it runs nothing but the publish action.
+  publish:
+    needs: [build, binary]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          # A re-run after a later step failed goes on to the GitHub release.
+          skip-existing: true
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: assets
+          merge-multiple: true
+      # Attaches to the published release, so immutable releases must stay off.
+      - run: gh release upload "$GITHUB_REF_NAME" assets/*.whl assets/*.tar.gz assets/*.mcpb --repo "$GITHUB_REPOSITORY" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  plugins:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+      - run: python3 packaging/set_plugin_version.py "${GITHUB_REF_NAME#v}"
+      - run: |
+          git diff --quiet && exit 0
+          git switch -c "plugins-$GITHUB_REF_NAME"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -am "Move the plugins to $GITHUB_REF_NAME"
+          git push --force origin HEAD
+          gh pr create --base main --fill
+        env:
+          GH_TOKEN: ${{ github.token }}

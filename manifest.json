@@ -1,0 +1,60 @@
+{
+  "manifest_version": "0.4",
+  "name": "traveltime-mcp",
+  "display_name": "TravelTime Location Intelligence",
+  "description": "Site selection, catchments, market share, where-to-meet and network adequacy — answered conversationally, with interactive maps.",
+  "long_description": "A location-intelligence analyst on top of the TravelTime API and Data API. Ask in plain language — \"where should we open our next store?\", \"compare these two offices for our staff's commutes\" — and get summary stats plus interactive HTML maps. Travel-time calculations run on your own TravelTime plan.",
+  "author": {
+    "name": "TravelTime",
+    "url": "https://traveltime.com"
+  },
+  "homepage": "https://github.com/traveltime-dev/traveltime-mcp",
+  "documentation": "https://github.com/traveltime-dev/traveltime-mcp",
+  "support": "mailto:support@traveltime.com",
+  "license": "MIT",
+  "keywords": ["traveltime", "location-intelligence", "isochrone", "gis", "site-selection"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/traveltime-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/traveltime-mcp",
+      "args": [],
+      "env": {
+        "TRAVELTIME_APP_ID": "${user_config.traveltime_app_id}",
+        "TRAVELTIME_API_KEY": "${user_config.traveltime_api_key}",
+        "TRAVELTIME_HPM": "${user_config.traveltime_hpm}",
+        "TRAVELTIME_DATA_API_HPM": "${user_config.data_api_hpm}"
+      }
+    }
+  },
+  "user_config": {
+    "traveltime_app_id": {
+      "type": "string",
+      "title": "TravelTime Application ID",
+      "description": "From your account at https://account.traveltime.com",
+      "required": true
+    },
+    "traveltime_api_key": {
+      "type": "string",
+      "title": "TravelTime API Key",
+      "description": "From your account at https://account.traveltime.com",
+      "sensitive": true,
+      "required": true
+    },
+    "traveltime_hpm": {
+      "type": "number",
+      "title": "TravelTime hits per minute",
+      "description": "Your key's rate limit. 120 is the Basic plan's current limit; on Production, enter the figure in your Order.",
+      "default": 120,
+      "min": 1,
+      "required": false
+    },
+    "data_api_hpm": {
+      "type": "number",
+      "title": "Data API requests per minute",
+      "description": "Your key's Data API rate limit. Leave empty for 120.",
+      "min": 1,
+      "required": false
+    }
+  }
+}

@@ -1,0 +1,25 @@
+name: Contract
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - run: uv sync --locked
+      # Without keys every test skips, which would read as a pass.
+      - run: test -n "$TRAVELTIME_APP_ID" && test -n "$TRAVELTIME_API_KEY"
+        env:
+          TRAVELTIME_APP_ID: ${{ secrets.TRAVELTIME_APP_ID }}
+          TRAVELTIME_API_KEY: ${{ secrets.TRAVELTIME_API_KEY }}
+      - run: uv run pytest -m contract
+        env:
+          TRAVELTIME_APP_ID: ${{ secrets.TRAVELTIME_APP_ID }}
+          TRAVELTIME_API_KEY: ${{ secrets.TRAVELTIME_API_KEY }}

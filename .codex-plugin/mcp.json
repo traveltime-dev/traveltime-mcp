@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "traveltime-mcp": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--frozen",
+        "--isolated",
+        "--python",
+        "3.13",
+        "--only-group",
+        "server",
+        "--no-build",
+        "--no-config",
+        "src/traveltime_mcp_server.py"
+      ],
+      "cwd": ".",
+      "env_vars": [
+        "TRAVELTIME_APP_ID",
+        "TRAVELTIME_API_KEY",
+        "TRAVELTIME_HPM",
+        "TRAVELTIME_DATA_API_HPM"
+      ],
+      "startup_timeout_sec": 60,
+      "tool_timeout_sec": 1200
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "traveltime",
+  "version": "1.0.0",
+  "description": "Travel times, catchments and who lives near: the traveltime-mcp server and its location-intelligence skill.",
+  "skills": "./src/traveltime_mcp/skills/",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "TravelTime Location Intelligence"
+  }
+}
