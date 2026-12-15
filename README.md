@@ -27,34 +27,52 @@ official MCP Python SDK needs `cryptography`, which stopped publishing Intel Mac
 builds in 49.0.0: the last release with one (48.0.1) has open security
 advisories, and a newer one would have to be compiled from source on an Intel Mac.
 
-Add the plugin; it brings the server and its `location-intelligence` skill, and
-asks for your keys (kept in the OS keychain):
+### Claude Code: the plugin
 
-```
-/plugin marketplace add traveltime-dev/traveltime-mcp
-/plugin install traveltime@traveltime-mcp
-```
+The plugin brings the server and its `location-intelligence` skill, and asks for
+your keys (kept in the OS keychain). Install it in either place:
+
+- **Claude desktop app** (for its Code tab): go to Settings → Plugins → Add →
+  Marketplace, enter `traveltime-dev/traveltime-mcp`, then choose *Add to this
+  computer*.
+- **Terminal**: start Claude Code with `claude`, then type these at its prompt,
+  not your shell's:
+
+  ```
+  /plugin marketplace add traveltime-dev/traveltime-mcp
+  /plugin install traveltime@traveltime-mcp
+  ```
+
+Warnings such as "Only add marketplaces you trust", "may include components that
+run code" or "Unknown developer" are normal for a third-party plugin that runs a
+server on your computer.
 
 Its first start downloads the server's dependencies, and Python 3.13 if it's
 missing, which can take a minute; if `/mcp` then shows the server failed,
 reconnect it there.
 
-Or add the server alone, keys in its entry in Claude Code's configuration:
+### Claude Code: the server alone
+
+Without the skill, and with your keys in Claude Code's configuration. Run this in
+your shell:
 
 ```
 claude mcp add traveltime-mcp -e TRAVELTIME_APP_ID=your-app-id -e TRAVELTIME_API_KEY=your-api-key -- uvx traveltime-mcp
 ```
 
-uv keeps the release it downloads first; to move to the newest, run
-`uvx traveltime-mcp@latest` once in a terminal and stop it with Ctrl+C.
+### Without Claude Code: the desktop bundle
 
-The Claude desktop app's Chat tab also works: on an Apple Silicon Mac or x64
-Windows, install the `.mcpb` bundle for your OS from the newest
-[release](https://github.com/traveltime-dev/traveltime-mcp/releases).
+Plugins don't work in the Claude desktop app's Chat tab, so it has a bundle
+instead. On an Apple Silicon Mac or x64 Windows, download the `.mcpb` for your OS
+from the newest [release](https://github.com/traveltime-dev/traveltime-mcp/releases)
+and open it.
+
 Files you attach to the chat don't reach the server, so give your own points as
 a path on your computer instead. Maps and exports are saved to your workspace
 folder for you to open. claude.ai on the web and mobile aren't supported: the
 server runs on your computer.
+
+### Keys and checking the setup
 
 Started without keys in a client that can open links, the server opens a page
 on your computer to enter them. They are saved as plain JSON to
@@ -62,11 +80,28 @@ on your computer to enter them. They are saved as plain JSON to
 macOS and Linux; delete it and restart Claude to be asked again.
 
 To check, ask: *"Use the traveltime-mcp `about` tool and tell me what it says."*
-It reports whether your keys are set and the Data API is reachable.
+It reports whether your keys are set, and whether the TravelTime API and the
+Data API are reachable.
 
 In the Claude desktop app's Code tab, `make_map` also draws its map under the
 tool call. If it starts collapsed, click the eye on the widget's header, *Show
 widgets from this connector*, to show this connector's widgets.
+
+### Upgrading
+
+The plugin doesn't update itself unless you turn that on.
+
+- **Plugin, desktop app**: Settings → Plugins → TravelTime Location Intelligence
+  → Update.
+- **Plugin, terminal**: in Claude Code, `/plugin` → Installed → traveltime →
+  Update now; or in your shell, `claude plugin update traveltime@traveltime-mcp`.
+  Restart Claude Code to apply it.
+- **Plugin, automatically**: in Claude Code in a terminal, `/plugin` →
+  Marketplaces → traveltime-mcp → Enable auto-update.
+- **Server alone**: uv keeps the release it downloads first; to move to the
+  newest, run `uvx traveltime-mcp@latest` once in your shell and stop it with
+  Ctrl+C.
+- **Desktop bundle**: download the newer `.mcpb` and open it.
 
 ## Configuration
 
