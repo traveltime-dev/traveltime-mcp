@@ -1,5 +1,6 @@
 {
   "name": "traveltime-mcp",
+  "description": "TravelTime's location-intelligence plugin for Claude Code: travel times, catchments, demographics and maps.",
   "owner": {
     "name": "TravelTime",
     "url": "https://github.com/traveltime-dev"
