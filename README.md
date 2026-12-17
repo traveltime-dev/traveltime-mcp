@@ -40,14 +40,17 @@ It's normal for an extension installed from a file.
 It works in both the Chat and Code tabs. In Chat, files you attach don't reach the
 server, so give your own points as a path on your computer instead.
 
-### Claude Code in a terminal or IDE
+### Claude Code CLI
 
-The plugin brings the server and its `location-intelligence` skill, which tells
-Claude which tool answers which question. It runs on an Apple Silicon Mac, x64
-Windows or Linux, and needs
-[uv](https://docs.astral.sh/uv/getting-started/installation/).
+Install the `traveltime` plugin. It brings the server and its
+`location-intelligence` skill, which tells Claude which tool answers which question
+and how to chain them. It runs on an Apple Silicon Mac, x64 Windows or Linux. You
+need [Claude Code](https://claude.com/claude-code) and
+[uv](https://docs.astral.sh/uv/getting-started/installation/), which the plugin uses
+to run the server.
 
-Start Claude Code by running `claude`, then type these into it, one at a time:
+Start Claude Code by running `claude` in a terminal, including the one built into an
+IDE such as VS Code or PyCharm. Then type these into Claude Code, one at a time:
 
 ```
 /plugin marketplace add traveltime-dev/traveltime-mcp
@@ -57,10 +60,17 @@ Start Claude Code by running `claude`, then type these into it, one at a time:
 You'll see warnings such as "only add marketplaces you trust". They're normal for
 any plugin that runs on your computer.
 
-The install asks for your keys, and for the hits per minute in your Order if you're
-on a Production plan. Your API key goes in Claude Code's credential store. The
-first start downloads what the server needs, which can take a minute; if typing
-`/mcp` into Claude Code then shows it failed, reconnect it there.
+The install asks for your Application ID and API key and, on a Production plan, the
+hits per minute in your Order. Your API key goes in Claude Code's credential store.
+If it doesn't ask, type this into Claude Code, then restart it:
+
+```
+/plugin configure traveltime@traveltime-mcp
+```
+
+The first start can take a minute, because it downloads what the server needs,
+including Python 3.13 if it's missing. If typing `/mcp` into Claude Code shows it
+failed, reconnect it there.
 
 To add only the server, without the skill, run this in your terminal instead:
 
