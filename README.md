@@ -30,8 +30,12 @@ runs on your computer.
    - [x64 Windows](https://github.com/traveltime-dev/traveltime-mcp/releases/latest/download/traveltime-mcp-win32-x64.mcpb)
 2. Open the file. If it doesn't open in Claude, go to **Settings → Desktop app**,
    click **Manage** next to **Extensions** and drag the file onto the page.
-3. Click **Install** and enter your Application ID and API key. On a Production
-   plan, also enter the hits per minute in your Order.
+3. Click **Install**, enter your Application ID and API key, and click **Save**. On
+   a Production plan, also enter the hits per minute in your Order.
+4. Switch the extension from **Disabled** to **Enabled**.
+
+You'll see a warning that the extension gets access to everything on your computer.
+It's normal for an extension installed from a file.
 
 It works in both the Chat and Code tabs. In Chat, files you attach don't reach the
 server, so give your own points as a path on your computer instead.
@@ -84,6 +88,16 @@ How many 16 to 34 year olds live within a 30-minute drive of Manchester Piccadil
 The map is saved as an HTML file in `~/traveltime-mcp-workspace`, to open in your
 browser. The desktop app's Code tab also draws it under the tool call; if it starts
 collapsed, click the eye on the widget's header, *Show widgets from this connector*.
+
+## Troubleshooting
+
+**Claude can't find the TravelTime tools in the desktop app**
+
+- Check the extension is enabled. Go to **Settings → Desktop app**, click **Manage**
+  next to **Extensions**, open **TravelTime Location Intelligence** and make sure the
+  switch says **Enabled**.
+- If it's already enabled, quit Claude completely, reopen it and start a new
+  conversation.
 
 ## Upgrading
 
