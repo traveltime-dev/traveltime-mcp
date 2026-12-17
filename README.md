@@ -25,7 +25,7 @@ runs on your computer.
 
 ### Claude desktop app
 
-1. Download the bundle for your computer:
+1. Download the desktop extension for your computer:
    - [Apple Silicon Mac](https://github.com/traveltime-dev/traveltime-mcp/releases/latest/download/traveltime-mcp-darwin-arm64.mcpb)
    - [x64 Windows](https://github.com/traveltime-dev/traveltime-mcp/releases/latest/download/traveltime-mcp-win32-x64.mcpb)
 2. Open the file. If it doesn't open in Claude, go to **Settings → Desktop app**,
@@ -54,6 +54,9 @@ IDE such as VS Code or PyCharm. Then type these into Claude Code, one at a time:
 
 ```
 /plugin marketplace add traveltime-dev/traveltime-mcp
+```
+
+```
 /plugin install traveltime@traveltime-mcp
 ```
 
@@ -111,7 +114,7 @@ collapsed, click the eye on the widget's header, *Show widgets from this connect
 
 ## Upgrading
 
-- **Claude desktop app**: download the newest bundle and open it.
+- **Claude desktop app**: download the newest extension and open it.
 - **Plugin**: type `/plugin` into Claude Code, open the **Installed** tab, select
   `traveltime` and choose **Update now**. To have it update itself, open the
   **Marketplaces** tab, select `traveltime-mcp` and choose **Enable auto-update**.
@@ -120,7 +123,7 @@ collapsed, click the eye on the widget's header, *Show widgets from this connect
 
 ## Configuration
 
-The desktop app bundle and the plugin ask for the keys and both rate limits when
+The desktop extension and the plugin ask for the keys and both rate limits when
 you install them. With the server alone, set them as environment variables.
 
 | Variable | Purpose |
@@ -189,7 +192,7 @@ No telemetry. Files you give it are read locally, and results stay in the
 ## Support
 
 Email [support@traveltime.com](mailto:support@traveltime.com). Documentation:
-[docs.traveltime.com](https://docs.traveltime.com).
+[docs.traveltime.com/mcp](https://docs.traveltime.com/mcp).
 
 ## Licence
 
