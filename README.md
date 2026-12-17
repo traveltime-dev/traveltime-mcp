@@ -1,6 +1,6 @@
 # TravelTime MCP
 
-An [MCP](https://modelcontextprotocol.io) server that turns Claude Code into a
+An [MCP](https://modelcontextprotocol.io) server that turns Claude into a
 location-intelligence analyst on top of the [TravelTime](https://traveltime.com)
 API and Data API. Ask in plain language and get measured travel times, counted
 populations, stored results the next question builds on, and interactive maps.
@@ -14,44 +14,78 @@ It runs on your machine, against your own TravelTime keys.
 - "Which of these three offices gives our staff the shortest commutes?"
 - "Does our GP network meet a 20-minute access standard across the county?"
 
-## Requirements
+## Install
 
-- **[Claude Code](https://claude.com/claude-code)**, or the
-  **[Claude desktop app](https://claude.com/download)**, which includes it in its
-  Code tab. It's what the server is built and tested for.
-- **[uv](https://docs.astral.sh/uv/getting-started/installation/)**, which runs
-  the server.
-- **An Apple Silicon Mac, x64 Windows or Linux.** Intel Macs aren't supported.
-- **A TravelTime Application ID and API key** from
-  [account.traveltime.com](https://account.traveltime.com). Basic is free;
-  commercial use needs a Production plan ([pricing](https://traveltime.com/pricing)).
+You need a TravelTime Application ID and API key from
+[account.traveltime.com](https://account.traveltime.com). Basic is free;
+commercial use needs a Production plan ([pricing](https://traveltime.com/pricing)).
 
-## Install the plugin
+Intel Macs aren't supported. Nor are claude.ai on the web and mobile: the server
+runs on your computer.
 
-The plugin brings the server and its `location-intelligence` skill, which tells
-Claude which tool answers which question.
+### Claude desktop app
 
-**In the Claude desktop app**, go to **Settings → Plugins → Add → Marketplace**,
-enter `traveltime-dev/traveltime-mcp`, then choose **Add to this computer**.
+1. Download the desktop extension for your computer:
+   - [Apple Silicon Mac](https://github.com/traveltime-dev/traveltime-mcp/releases/latest/download/traveltime-mcp-darwin-arm64.mcpb)
+   - [x64 Windows](https://github.com/traveltime-dev/traveltime-mcp/releases/latest/download/traveltime-mcp-win32-x64.mcpb)
+2. Open the file. If it doesn't open in Claude, go to **Settings → Desktop app**,
+   click **Manage** next to **Extensions** and drag the file onto the page.
+3. Click **Install**, enter your Application ID and API key, and click **Save**. On
+   a Production plan, also enter the hits per minute in your Order.
+4. Switch the extension from **Disabled** to **Enabled**.
 
-**In a terminal or IDE**, start Claude Code by running `claude`, then type these
-into Claude Code, one at a time:
+You'll see a warning that the extension gets access to everything on your computer.
+It's normal for an extension installed from a file.
+
+It works in both the Chat and Code tabs. In Chat, files you attach don't reach the
+server, so give your own points as a path on your computer instead.
+
+### Claude Code CLI
+
+Install the `traveltime` plugin. It brings the server and its
+`location-intelligence` skill, which tells Claude which tool answers which question
+and how to chain them. It runs on an Apple Silicon Mac, x64 Windows or Linux. You
+need [Claude Code](https://claude.com/claude-code) and
+[uv](https://docs.astral.sh/uv/getting-started/installation/), which the plugin uses
+to run the server.
+
+Start Claude Code by running `claude` in a terminal, including the one built into an
+IDE such as VS Code or PyCharm. Then type these into Claude Code, one at a time:
 
 ```
 /plugin marketplace add traveltime-dev/traveltime-mcp
+```
+
+```
 /plugin install traveltime@traveltime-mcp
 ```
 
-You'll see warnings such as "only add marketplaces you trust" and "Unknown
-developer". They're normal for any plugin that runs on your computer.
+You'll see warnings such as "only add marketplaces you trust". They're normal for
+any plugin that runs on your computer.
 
-The install asks for your keys and keeps them in the OS keychain. The first start
-downloads what the server needs, which can take a minute; if typing `/mcp` into
-Claude Code then shows it failed, reconnect it there.
+The install asks for your Application ID and API key and, on a Production plan, the
+hits per minute in your Order. Your API key goes in Claude Code's credential store.
+If it doesn't ask, type this into Claude Code, then restart it:
+
+```
+/plugin configure traveltime@traveltime-mcp
+```
+
+The first start can take a minute, because it downloads what the server needs,
+including Python 3.13 if it's missing. If typing `/mcp` into Claude Code shows it
+failed, reconnect it there.
+
+To add only the server, without the skill, run this in your terminal instead:
+
+```
+claude mcp add traveltime-mcp --scope user -e TRAVELTIME_APP_ID=your-app-id -e TRAVELTIME_API_KEY=your-api-key -- uvx traveltime-mcp
+```
+
+Your keys are then kept in Claude Code's configuration.
 
 ## Check it works
 
-Start a new conversation in Claude Code and type:
+Start a new conversation and type:
 
 ```
 Use the traveltime-mcp about tool and tell me what it says.
@@ -64,50 +98,33 @@ reachable. Then try a real question:
 How many 16 to 34 year olds live within a 30-minute drive of Manchester Piccadilly? Put it on a map.
 ```
 
-In the desktop app's Code tab the map is drawn under the tool call; if it starts
-collapsed, click the eye on the widget's header, *Show widgets from this
-connector*. In a terminal or IDE it's saved as an HTML file to open in your browser.
+The map is saved as an HTML file in `~/traveltime-mcp-workspace`, to open in your
+browser. The desktop app's Code tab also draws it under the tool call; if it starts
+collapsed, click the eye on the widget's header, *Show widgets from this connector*.
+
+## Troubleshooting
+
+**Claude can't find the TravelTime tools in the desktop app**
+
+- Check the extension is enabled. Go to **Settings → Desktop app**, click **Manage**
+  next to **Extensions**, open **TravelTime Location Intelligence** and make sure the
+  switch says **Enabled**.
+- If it's already enabled, quit Claude completely, reopen it and start a new
+  conversation.
 
 ## Upgrading
 
-The plugin doesn't update by itself. To update it:
-
-- **In the Claude desktop app**, open **Settings → Plugins**, select **TravelTime
-  Location Intelligence** and click **Update**.
-- **In a terminal or IDE**, type `/plugin` into Claude Code, open the
-  **Installed** tab, select `traveltime` and choose **Update now**.
-
-To have it update itself, type `/plugin` into Claude Code in a terminal, open the
-**Marketplaces** tab, select `traveltime-mcp` and choose **Enable auto-update**.
-
-## Other ways to install
-
-### Without Claude Code: the Chat tab
-
-The server also works in the Chat tab of the Claude desktop app, on an Apple
-Silicon Mac or x64 Windows. Plugins don't work there, so it comes as a separate
-bundle, with no skill and no need for uv. Download the `.mcpb` for your computer
-from the newest [release](https://github.com/traveltime-dev/traveltime-mcp/releases)
-and open it. To upgrade, do the same with the newer one.
-
-Files you attach to the chat don't reach the server, so give your own points as a
-path on your computer instead. Maps and exports are saved to your workspace folder.
-
-claude.ai on the web and mobile aren't supported: the server runs on your computer.
-
-### The server without the plugin
-
-To add only the server to Claude Code, without the skill, run this in your
-terminal:
-
-```
-claude mcp add traveltime-mcp -e TRAVELTIME_APP_ID=your-app-id -e TRAVELTIME_API_KEY=your-api-key -- uvx traveltime-mcp
-```
-
-Your keys are kept in Claude Code's configuration. To upgrade, run
-`uvx traveltime-mcp@latest` once in your terminal and stop it with Ctrl+C.
+- **Claude desktop app**: download the newest extension and open it.
+- **Plugin**: type `/plugin` into Claude Code, open the **Installed** tab, select
+  `traveltime` and choose **Update now**. To have it update itself, open the
+  **Marketplaces** tab, select `traveltime-mcp` and choose **Enable auto-update**.
+- **Server without the plugin**: run `uvx traveltime-mcp@latest` once in your
+  terminal and stop it with Ctrl+C.
 
 ## Configuration
+
+The desktop extension and the plugin ask for the keys and both rate limits when
+you install them. With the server alone, set them as environment variables.
 
 | Variable | Purpose |
 |---|---|
@@ -169,13 +186,13 @@ browser; it fetches basemap tiles from TravelTime with your (non-secret) app id.
 
 It runs on your machine and talks only to TravelTime's APIs, with your keys.
 No telemetry. Files you give it are read locally, and results stay in the
-workspace folder below. See TravelTime's
+[workspace folder](#output-layout). See TravelTime's
 [privacy policy](https://traveltime.com/privacy-policy).
 
 ## Support
 
 Email [support@traveltime.com](mailto:support@traveltime.com). Documentation:
-[docs.traveltime.com](https://docs.traveltime.com).
+[docs.traveltime.com/mcp](https://docs.traveltime.com/mcp).
 
 ## Licence
 
